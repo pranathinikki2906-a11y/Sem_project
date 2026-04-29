@@ -359,15 +359,32 @@ hr { border-color: #e4e7f2 !important; margin: 1.25rem 0 !important; }
     background: #ffffff !important;
 }
 
-/* ── Analyze button (primary) ── */
-div[data-testid="column"]:first-child .stButton > button {
+/* ── Mode selector buttons ── */
+div[data-testid="column"] button[kind="secondary"] {
+    font-size: 0.78rem !important;
+    padding: 0.6rem 1rem !important;
+    font-weight: 500 !important;
+}
+
+/* ── Analyze button (primary — always first narrow column) ── */
+div[data-testid="column"]:has(button[data-testid="baseButton-secondary"]):first-of-type .stButton > button {
     background: linear-gradient(135deg, #2563eb, #0ea5e9) !important;
     border: none !important;
     color: #ffffff !important;
     font-weight: 500 !important;
     box-shadow: 0 4px 14px rgba(37,99,235,0.3) !important;
 }
-div[data-testid="column"]:first-child .stButton > button:hover {
+
+/* Target the Analyze button by its unique label approach */
+.analyze-btn-wrap button {
+    background: linear-gradient(135deg, #2563eb, #0ea5e9) !important;
+    border: none !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    font-size: 0.8rem !important;
+    box-shadow: 0 4px 14px rgba(37,99,235,0.3) !important;
+}
+.analyze-btn-wrap button:hover {
     box-shadow: 0 6px 20px rgba(37,99,235,0.4) !important;
     color: #ffffff !important;
 }
@@ -684,20 +701,51 @@ st.markdown("""
 # ── Analysis mode selector ─────────────────────────────────────────────────────
 st.markdown("""
 <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:#9399b8;
-            letter-spacing:0.14em;text-transform:uppercase;margin-bottom:0.5rem;">
-    Analysis Mode
+            letter-spacing:0.14em;text-transform:uppercase;margin-bottom:0.75rem;">
+    Select Analysis Mode
 </div>
 """, unsafe_allow_html=True)
 
-analysis_mode = st.radio(
-    "Analysis mode",
-    ["🏭  Industry Library (24 categories)", "🎯  Match Against Uploaded JD"],
-    horizontal=True,
-    label_visibility="collapsed",
-    key="analysis_mode",
-)
+mode_col1, mode_col2, mode_spacer = st.columns([3, 3, 4])
+with mode_col1:
+    lib_btn = st.button(
+        "🏭  Industry Library",
+        key="btn_library",
+        use_container_width=True,
+        help="Match your resume against 24 pre-built industry profiles",
+    )
+with mode_col2:
+    jd_btn = st.button(
+        "🎯  Match Against My JD",
+        key="btn_custom_jd",
+        use_container_width=True,
+        help="Upload a specific Job Description and match your resume to it",
+    )
 
-use_custom_jd = analysis_mode == "🎯  Match Against Uploaded JD"
+# Toggle state
+if lib_btn:
+    st.session_state["analysis_mode"] = "library"
+if jd_btn:
+    st.session_state["analysis_mode"] = "custom_jd"
+if "analysis_mode" not in st.session_state:
+    st.session_state["analysis_mode"] = "library"
+
+use_custom_jd = st.session_state["analysis_mode"] == "custom_jd"
+
+# Active mode indicator
+st.markdown(f"""
+<div style="display:flex;align-items:center;gap:0.6rem;margin:0.5rem 0 1.25rem;">
+  <div style="width:8px;height:8px;border-radius:50%;background:{'#2563eb' if not use_custom_jd else '#9399b8'};"></div>
+  <span style="font-family:'DM Mono',monospace;font-size:0.7rem;color:{'#2563eb' if not use_custom_jd else '#9399b8'};font-weight:{'600' if not use_custom_jd else '400'};">
+    Industry Library (24 categories)
+  </span>
+  <span style="font-family:'DM Mono',monospace;font-size:0.7rem;color:#c5cbe8;margin:0 0.25rem;">·</span>
+  <div style="width:8px;height:8px;border-radius:50%;background:{'#2563eb' if use_custom_jd else '#9399b8'};"></div>
+  <span style="font-family:'DM Mono',monospace;font-size:0.7rem;color:{'#2563eb' if use_custom_jd else '#9399b8'};font-weight:{'600' if use_custom_jd else '400'};">
+    Custom JD Match {'✓ Active' if use_custom_jd else ''}
+  </span>
+</div>
+""", unsafe_allow_html=True)
 
 # ── Input panels ───────────────────────────────────────────────────────────────
 # In Custom JD mode show two side-by-side panels; otherwise single resume panel.
