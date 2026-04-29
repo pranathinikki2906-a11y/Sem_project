@@ -33,8 +33,8 @@ html, body, [data-testid="stApp"] {
 }
 
 /* ── Hide chrome ── */
-#MainMenu, footer, header, [data-testid="stToolbar"],
-[data-testid="collapsedControl"] { display: none !important; }
+#MainMenu, footer, header, [data-testid="stToolbar"] { display: none !important; }
+/* keep sidebar collapse toggle visible */
 
 /* ── Scrollbar ── */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -359,34 +359,19 @@ hr { border-color: #e4e7f2 !important; margin: 1.25rem 0 !important; }
     background: #ffffff !important;
 }
 
-/* ── Mode selector buttons ── */
-div[data-testid="column"] button[kind="secondary"] {
-    font-size: 0.78rem !important;
-    padding: 0.6rem 1rem !important;
-    font-weight: 500 !important;
-}
-
-/* ── Analyze button (primary — always first narrow column) ── */
-div[data-testid="column"]:has(button[data-testid="baseButton-secondary"]):first-of-type .stButton > button {
-    background: linear-gradient(135deg, #2563eb, #0ea5e9) !important;
-    border: none !important;
-    color: #ffffff !important;
-    font-weight: 500 !important;
-    box-shadow: 0 4px 14px rgba(37,99,235,0.3) !important;
-}
-
-/* Target the Analyze button by its unique label approach */
-.analyze-btn-wrap button {
-    background: linear-gradient(135deg, #2563eb, #0ea5e9) !important;
-    border: none !important;
-    color: #ffffff !important;
-    font-weight: 600 !important;
+/* ── Mode selector buttons (light style) ── */
+div[data-testid="stHorizontalBlock"] .stButton > button {
     font-size: 0.8rem !important;
-    box-shadow: 0 4px 14px rgba(37,99,235,0.3) !important;
+    padding: 0.65rem 1rem !important;
+    font-weight: 600 !important;
+    background: #ffffff !important;
+    border: 2px solid #e4e7f2 !important;
+    color: #1a1f3a !important;
 }
-.analyze-btn-wrap button:hover {
-    box-shadow: 0 6px 20px rgba(37,99,235,0.4) !important;
-    color: #ffffff !important;
+div[data-testid="stHorizontalBlock"] .stButton > button:hover {
+    border-color: #2563eb !important;
+    color: #2563eb !important;
+    background: #eff4ff !important;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -757,27 +742,25 @@ else:
 # ── Resume panel ───────────────────────────────────────────────────────────────
 def file_or_paste_panel(panel_key, panel_title, panel_icon, paste_placeholder):
     """Renders a file-upload + paste panel. Returns the extracted text."""
+    # Panel header
     st.markdown(f"""
-    <div style="background:#ffffff;border:1px solid #e4e7f2;border-radius:14px;
-                padding:1.25rem 1.4rem 0.5rem;margin-bottom:0.75rem;
-                box-shadow:0 2px 8px rgba(26,31,58,0.05);">
-      <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1rem;">
-        <span style="font-size:1.1rem;">{panel_icon}</span>
-        <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:0.95rem;
-                     color:#1a1f3a;letter-spacing:-0.01em;">{panel_title}</span>
-      </div>
+    <div style="display:flex;align-items:center;gap:0.5rem;
+                border-bottom:2px solid #e4e7f2;padding-bottom:0.6rem;margin-bottom:0.9rem;">
+      <span style="font-size:1.2rem;">{panel_icon}</span>
+      <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;
+                   color:#1a1f3a;">{panel_title}</span>
+    </div>
     """, unsafe_allow_html=True)
 
     method = st.selectbox(
-        f"How do you want to provide your {panel_title}?",
+        f"How would you like to provide your {panel_title}?",
         ["Upload a file  (PDF, DOCX, or TXT)", "Paste text directly"],
         key=f"{panel_key}_method",
     )
-    st.markdown("</div>", unsafe_allow_html=True)
 
     text = ""
     if "Upload" in method:
-        st.markdown(f'<div style="font-family:\'DM Mono\',monospace;font-size:0.68rem;color:#9399b8;margin-bottom:0.3rem;">Drag & drop or click to upload your {panel_title} file:</div>', unsafe_allow_html=True)
+        st.caption(f"Drag & drop or click below to upload your {panel_title}  —  PDF, DOCX, or TXT")
         uploaded = st.file_uploader(
             f"Upload {panel_title}",
             type=["pdf", "docx", "txt"],
@@ -790,7 +773,7 @@ def file_or_paste_panel(panel_key, panel_title, panel_icon, paste_placeholder):
             if extracted.strip():
                 st.session_state[f"{panel_key}_text"] = extracted
                 wc = len(extracted.split())
-                st.markdown(f'<div style="font-family:\'DM Mono\',monospace;font-size:0.68rem;color:#16a34a;margin-top:0.4rem;">✓ {wc} words extracted from <strong>{uploaded.name}</strong></div>', unsafe_allow_html=True)
+                st.success(f"✓ {wc} words extracted from **{uploaded.name}**")
                 with st.expander("Preview extracted text", expanded=False):
                     st.text(extracted[:1000] + ("…" if len(extracted) > 1000 else ""))
             else:
