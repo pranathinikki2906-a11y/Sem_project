@@ -681,80 +681,149 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# ── Input mode toggle ──────────────────────────────────────────────────────────
-input_mode = st.radio(
-    "Input method",
-    ["📁  Upload File", "✏️  Paste Text"],
+# ── Analysis mode selector ─────────────────────────────────────────────────────
+st.markdown("""
+<div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:#9399b8;
+            letter-spacing:0.14em;text-transform:uppercase;margin-bottom:0.5rem;">
+    Analysis Mode
+</div>
+""", unsafe_allow_html=True)
+
+analysis_mode = st.radio(
+    "Analysis mode",
+    ["🏭  Industry Library (24 categories)", "🎯  Match Against Uploaded JD"],
     horizontal=True,
-    index=0 if st.session_state.get("input_mode", "📁  Upload File") == "📁  Upload File" else 1,
     label_visibility="collapsed",
-    key="input_mode",
+    key="analysis_mode",
 )
 
-resume_text = ""
+use_custom_jd = analysis_mode == "🎯  Match Against Uploaded JD"
 
-# ── File Upload Mode ───────────────────────────────────────────────────────────
-if input_mode == "📁  Upload File":
-    st.markdown("""
-    <div style="font-family:'DM Mono',monospace;font-size:0.68rem;color:#9399b8;
-                margin-bottom:0.6rem;letter-spacing:0.06em;">
-        Drag & drop your resume file below — PDF, DOCX, or TXT supported
-    </div>
-    """, unsafe_allow_html=True)
-
-    uploaded = st.file_uploader(
-        "Drop your resume here",
-        type=["pdf", "docx", "txt"],
-        label_visibility="collapsed",
-        help="Supports PDF, Word (.docx), and plain text (.txt) files",
-    )
-
-    if uploaded:
-        with st.spinner(f"Extracting text from {uploaded.name}…"):
-            extracted = extract_text_from_file(uploaded)
-
-        if extracted.strip():
-            st.session_state["resume_text"] = extracted
-            wc = len(extracted.split())
-            st.markdown(f"""
-            <div style="font-family:'DM Mono',monospace;font-size:0.68rem;color:#16a34a;
-                        margin-top:0.5rem;">
-                ✓ Extracted {wc} words from <strong>{uploaded.name}</strong>
-            </div>
-            """, unsafe_allow_html=True)
-
-            with st.expander("Preview extracted text", expanded=False):
-                st.text(extracted[:1500] + ("…" if len(extracted) > 1500 else ""))
-        else:
-            st.warning("Could not extract text from this file. Try pasting the text manually.", icon="⚠️")
-
-    resume_text = st.session_state.get("resume_text", "")
-
-# ── Paste Text Mode ────────────────────────────────────────────────────────────
+# ── Input panels ───────────────────────────────────────────────────────────────
+# In Custom JD mode show two side-by-side panels; otherwise single resume panel.
+if use_custom_jd:
+    col_resume, col_jd = st.columns(2, gap="large")
 else:
-    resume_text = st.text_area(
-        "Paste your resume",
-        value=st.session_state.get("resume_text", ""),
-        height=260,
-        placeholder="Paste your full resume here — include skills, experience, education, and certifications…",
+    col_resume = st.container()
+    col_jd     = None
+
+# ── Resume panel ───────────────────────────────────────────────────────────────
+with col_resume:
+    st.markdown("""
+    <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:#9399b8;
+                letter-spacing:0.12em;text-transform:uppercase;margin-bottom:0.45rem;">
+        Resume
+    </div>""", unsafe_allow_html=True)
+
+    input_mode = st.radio(
+        "Resume input method",
+        ["📁  Upload File", "✏️  Paste Text"],
+        horizontal=True,
+        index=0 if st.session_state.get("input_mode", "📁  Upload File") == "📁  Upload File" else 1,
         label_visibility="collapsed",
-        key="resume_paste",
+        key="input_mode",
     )
-    if resume_text:
-        st.session_state["resume_text"] = resume_text
+
+    resume_text = ""
+    if input_mode == "📁  Upload File":
+        uploaded_resume = st.file_uploader(
+            "Resume file", type=["pdf", "docx", "txt"],
+            label_visibility="collapsed",
+            key="resume_uploader",
+            help="PDF, DOCX, or TXT",
+        )
+        if uploaded_resume:
+            with st.spinner(f"Reading {uploaded_resume.name}…"):
+                extracted = extract_text_from_file(uploaded_resume)
+            if extracted.strip():
+                st.session_state["resume_text"] = extracted
+                wc = len(extracted.split())
+                st.markdown(f'<div style="font-family:\'DM Mono\',monospace;font-size:0.67rem;color:#16a34a;margin-top:0.4rem;">✓ {wc} words from <strong>{uploaded_resume.name}</strong></div>', unsafe_allow_html=True)
+                with st.expander("Preview", expanded=False):
+                    st.text(extracted[:1000] + ("…" if len(extracted) > 1000 else ""))
+            else:
+                st.warning("Could not extract text. Try pasting instead.", icon="⚠️")
+        resume_text = st.session_state.get("resume_text", "")
+    else:
+        resume_text = st.text_area(
+            "Paste resume",
+            value=st.session_state.get("resume_text", ""),
+            height=240,
+            placeholder="Paste your full resume here…",
+            label_visibility="collapsed",
+            key="resume_paste",
+        )
+        if resume_text:
+            st.session_state["resume_text"] = resume_text
+
+# ── JD panel (Custom JD mode only) ────────────────────────────────────────────
+jd_text = ""
+if use_custom_jd and col_jd is not None:
+    with col_jd:
+        st.markdown("""
+        <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:#9399b8;
+                    letter-spacing:0.12em;text-transform:uppercase;margin-bottom:0.45rem;">
+            Job Description
+        </div>""", unsafe_allow_html=True)
+
+        jd_input_mode = st.radio(
+            "JD input method",
+            ["📁  Upload File", "✏️  Paste Text"],
+            horizontal=True,
+            label_visibility="collapsed",
+            key="jd_input_mode",
+        )
+
+        if jd_input_mode == "📁  Upload File":
+            uploaded_jd = st.file_uploader(
+                "JD file", type=["pdf", "docx", "txt"],
+                label_visibility="collapsed",
+                key="jd_uploader",
+                help="PDF, DOCX, or TXT",
+            )
+            if uploaded_jd:
+                with st.spinner(f"Reading {uploaded_jd.name}…"):
+                    jd_extracted = extract_text_from_file(uploaded_jd)
+                if jd_extracted.strip():
+                    st.session_state["jd_text"] = jd_extracted
+                    wc = len(jd_extracted.split())
+                    st.markdown(f'<div style="font-family:\'DM Mono\',monospace;font-size:0.67rem;color:#16a34a;margin-top:0.4rem;">✓ {wc} words from <strong>{uploaded_jd.name}</strong></div>', unsafe_allow_html=True)
+                    with st.expander("Preview", expanded=False):
+                        st.text(jd_extracted[:1000] + ("…" if len(jd_extracted) > 1000 else ""))
+                else:
+                    st.warning("Could not extract text. Try pasting instead.", icon="⚠️")
+            jd_text = st.session_state.get("jd_text", "")
+        else:
+            jd_text = st.text_area(
+                "Paste JD",
+                value=st.session_state.get("jd_text", ""),
+                height=240,
+                placeholder="Paste the job description here — include responsibilities, requirements, and preferred skills…",
+                label_visibility="collapsed",
+                key="jd_paste",
+            )
+            if jd_text:
+                st.session_state["jd_text"] = jd_text
 
 # ── Analyze button ─────────────────────────────────────────────────────────────
 col_btn, col_info = st.columns([2, 8])
 with col_btn:
-    analyze = st.button("◈  Analyze Resume", use_container_width=True)
+    btn_label = "🎯  Match JD" if use_custom_jd else "◈  Analyze Resume"
+    analyze   = st.button(btn_label, use_container_width=True)
 with col_info:
-    wc = len(resume_text.split()) if resume_text.strip() else 0
-    color = "#16a34a" if wc > 50 else "#d97706" if wc > 10 else "#c5cbe8"
+    wc_r = len(resume_text.split()) if resume_text.strip() else 0
+    wc_j = len(jd_text.split())    if jd_text.strip()     else 0
+    if use_custom_jd:
+        r_ok  = wc_r > 10
+        j_ok  = wc_j > 10
+        color = "#16a34a" if (r_ok and j_ok) else "#d97706"
+        msg   = f"Resume: {wc_r}w  ·  JD: {wc_j}w  ·  {'✓ Ready' if (r_ok and j_ok) else 'Both inputs required'}"
+    else:
+        color = "#16a34a" if wc_r > 50 else "#d97706" if wc_r > 10 else "#c5cbe8"
+        msg   = f"{wc_r} words · {'✓ Ready to analyze' if wc_r > 30 else 'Add more content for best results'}"
     st.markdown(
         f'<div style="font-family:\'DM Mono\',monospace;font-size:0.68rem;'
-        f'color:{color};padding-top:0.65rem;">'
-        f'{wc} words · {"✓ Ready to analyze" if wc > 30 else "Add more content for best results"}'
-        f'</div>',
+        f'color:{color};padding-top:0.65rem;">{msg}</div>',
         unsafe_allow_html=True,
     )
 
@@ -764,190 +833,279 @@ if analyze:
         st.warning("Please provide a resume with at least a few sentences.", icon="⚠️")
         st.stop()
 
-    with st.spinner("Running CRAG pipeline…"):
-        result = engine.analyze(resume_text, top_k=top_k)
+    if use_custom_jd:
+        if not jd_text.strip() or len(jd_text.split()) < 5:
+            st.warning("Please provide a Job Description to match against.", icon="⚠️")
+            st.stop()
+        with st.spinner("Matching resume against JD…"):
+            result = engine.analyze_against_jd(resume_text, jd_text)
+    else:
+        with st.spinner("Running CRAG pipeline…"):
+            result = engine.analyze(resume_text, top_k=top_k)
 
     st.session_state["result"] = result
+    # Clear stale result when mode changes
+    st.session_state["last_mode"] = "custom_jd" if use_custom_jd else "library"
+
+# Clear result if user switches modes to avoid rendering wrong layout
+if st.session_state.get("last_mode") and (
+    (use_custom_jd and st.session_state["last_mode"] == "library") or
+    (not use_custom_jd and st.session_state["last_mode"] == "custom_jd")
+):
+    st.session_state.pop("result", None)
+    st.session_state["last_mode"] = "custom_jd" if use_custom_jd else "library"
 
 result = st.session_state.get("result", None)
 
 # ── Results ────────────────────────────────────────────────────────────────────
+def _ats_bars(ats_before, ats_after, ats_delta):
+    for lbl, val, col in [("Before", ats_before, "#bfcfff"), ("After", ats_after, "#2563eb")]:
+        st.markdown(f"""
+        <div style="margin-bottom:0.65rem;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+            <span style="font-family:'DM Mono',monospace;font-size:0.69rem;color:#9399b8;">{lbl}</span>
+            <span style="font-family:'DM Mono',monospace;font-size:0.69rem;color:#6b7494;">{val:.4f}</span>
+          </div>
+          <div class="ats-track"><div class="ats-fill" style="width:{val*100:.1f}%;background:{col};"></div></div>
+        </div>""", unsafe_allow_html=True)
+    dc = "#16a34a" if ats_delta >= 0 else "#dc2626"
+    st.markdown(f'<div style="font-family:\'DM Mono\',monospace;font-size:0.72rem;color:{dc};'
+                f'text-align:center;margin-top:0.5rem;">{"▲" if ats_delta>=0 else "▼"} {abs(ats_delta):.4f} improvement</div>',
+                unsafe_allow_html=True)
+
+def _skill_cols(transferable, skill_gap, match_pct, extra_label=None, extra_skills=None):
+    c3, c4 = st.columns(2, gap="large")
+    with c3:
+        st.markdown('<div class="section-header"><span class="section-title">Skills You Have</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
+        if transferable:
+            st.markdown('<div class="pills-wrap">' + "".join(f'<span class="pill pill-have">{s}</span>' for s in transferable) + '</div>', unsafe_allow_html=True)
+        else:
+            st.markdown('<div class="info-panel">No matching skills detected.</div>', unsafe_allow_html=True)
+    with c4:
+        st.markdown('<div class="section-header"><span class="section-title">Skills to Develop</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
+        if skill_gap:
+            st.markdown('<div class="pills-wrap">' + "".join(f'<span class="pill pill-gap">{s}</span>' for s in skill_gap) + '</div>', unsafe_allow_html=True)
+        else:
+            st.markdown('<div class="info-panel" style="border-left-color:#16a34a;">No significant skill gaps detected.</div>', unsafe_allow_html=True)
+    if extra_label and extra_skills:
+        st.markdown(f'<div class="section-header"><span class="section-title">{extra_label}</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
+        st.markdown('<div class="pills-wrap">' + "".join(f'<span class="pill pill-have">{s}</span>' for s in extra_skills) + '</div>', unsafe_allow_html=True)
+    st.markdown(f"""
+    <div class="info-panel" style="margin-top:1.25rem;">
+        <strong>Summary:</strong> {len(transferable)} transferable skills, {len(skill_gap)} to acquire.
+        Current match: <strong>{match_pct:.0f}%</strong>.
+    </div>""", unsafe_allow_html=True)
+
 if result:
     grade      = result["crag_grade"]
-    cat        = result["target_category"].replace("-", " ").title()
-    score      = result["top_sim_score"]
     match_pct  = result["match_pct"]
-    source     = result["retrieval_source"]
     gap_size   = result["gap_size"]
     ats_before = result["ats_before"]
     ats_after  = result["ats_after"]
     ats_delta  = result["ats_delta"]
+    mp_color   = "green" if match_pct >= 60 else "amber" if match_pct >= 35 else "red"
+    is_custom  = result.get("mode") == "custom_jd"
 
-    # Metric row
-    mp_color = "green" if match_pct >= 60 else "amber" if match_pct >= 35 else "red"
-    st.markdown(f"""
-    <div class="metric-row">
-      <div class="metric-card">
-        <div class="metric-label">Best Match</div>
-        <div class="metric-value blue" style="font-size:1.45rem;">{cat}</div>
-        <div class="metric-sub">primary career path</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">Similarity Score</div>
-        <div class="metric-value">{score:.4f}</div>
-        <div class="metric-sub"><span class="grade-badge grade-{grade}">{grade}</span></div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">Skill Match</div>
-        <div class="metric-value {mp_color}">{match_pct:.0f}%</div>
-        <div class="metric-sub">{len(result['transferable'])} matched · {gap_size} gaps</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">ATS Improvement</div>
-        <div class="metric-value green">+{ats_delta:.3f}</div>
-        <div class="metric-sub">{ats_before:.3f} → {ats_after:.3f}</div>
-      </div>
-    </div>
-    """, unsafe_allow_html=True)
+    # ── Custom JD results ──────────────────────────────────────────────────────
+    if is_custom:
+        sbert_score    = result["sbert_score"]
+        tfidf_score    = result["tfidf_score"]
+        ensemble_score = result["ensemble_score"]
+        closest_cat    = result["closest_category"].replace("-", " ").title()
 
-    src_map = {
-        "SBERT_DIRECT":       ("◈ SBERT Direct",     "#2563eb"),
-        "TFIDF_CORRECTIVE":   ("◇ TF-IDF Corrective","#d97706"),
-        "ENSEMBLE_AMBIGUOUS": ("◉ Ensemble Blend",   "#7c3aed"),
-    }
-    src_label, src_color = src_map.get(source, (source, "#9399b8"))
-    st.markdown(
-        f'<div style="font-family:\'DM Mono\',monospace;font-size:0.67rem;color:{src_color};'
-        f'margin-bottom:0.25rem;">Retrieval: {src_label} &nbsp;·&nbsp; '
-        f'{result["word_count"]} words analyzed</div>',
-        unsafe_allow_html=True,
-    )
-
-    # Tabs
-    tab1, tab2, tab3, tab4 = st.tabs([
-        "◈  Career Matches", "◇  Skill Analysis", "◉  ATS Optimizer", "◌  Full Report"
-    ])
-
-    with tab1:
-        c1, c2 = st.columns([3, 2], gap="large")
-        with c1:
-            st.markdown('<div class="section-header"><span class="section-title">Top Career Matches</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
-            st.plotly_chart(chart_top_matches(result["top_k_matches"]), use_container_width=True, config={"displayModeBar": False})
-        with c2:
-            st.markdown('<div class="section-header"><span class="section-title">Skill Coverage</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
-            st.plotly_chart(chart_skill_donut(match_pct), use_container_width=True, config={"displayModeBar": False})
-            st.markdown(f"""
-            <div class="info-panel">
-                <strong>Primary Path:</strong> {cat}<br>
-                <strong>Grade:</strong> {grade} — {
-                    'High confidence semantic match.' if grade == 'CORRECT'
-                    else 'Moderate confidence — ensemble used.' if grade == 'AMBIGUOUS'
-                    else 'Low confidence — keyword fallback used.'
-                }<br>
-                <strong>Score:</strong> {score:.4f}
-            </div>
-            """, unsafe_allow_html=True)
-            st.markdown('<div class="section-header"><span class="section-title">Score Breakdown</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
-            top_score = result["top_k_matches"][0]["score"]
-            for m in result["top_k_matches"]:
-                pct  = m["score"] / max(top_score, 1e-9) * 100
-                name = m["category"].replace("-", " ").title()
-                is_t = m == result["top_k_matches"][0]
-                col  = "#2563eb" if is_t else "#bfcfff"
-                st.markdown(f"""
-                <div style="margin-bottom:0.55rem;">
-                  <div style="display:flex;justify-content:space-between;margin-bottom:2px;">
-                    <span style="font-family:'DM Mono',monospace;font-size:0.69rem;color:{'#2563eb' if is_t else '#6b7494'};">{name}</span>
-                    <span style="font-family:'DM Mono',monospace;font-size:0.69rem;color:#c5cbe8;">{m['score']:.4f}</span>
-                  </div>
-                  <div class="ats-track"><div class="ats-fill" style="width:{pct:.1f}%;background:{col};"></div></div>
-                </div>
-                """, unsafe_allow_html=True)
-
-    with tab2:
-        c3, c4 = st.columns(2, gap="large")
-        with c3:
-            st.markdown('<div class="section-header"><span class="section-title">Skills You Have</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
-            if result["transferable"]:
-                st.markdown('<div class="pills-wrap">' + "".join(f'<span class="pill pill-have">{s}</span>' for s in result["transferable"]) + '</div>', unsafe_allow_html=True)
-            else:
-                st.markdown('<div class="info-panel">No matching skills detected for this career path.</div>', unsafe_allow_html=True)
-        with c4:
-            st.markdown('<div class="section-header"><span class="section-title">Skills to Develop</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
-            if result["skill_gap"]:
-                st.markdown('<div class="pills-wrap">' + "".join(f'<span class="pill pill-gap">{s}</span>' for s in result["skill_gap"]) + '</div>', unsafe_allow_html=True)
-            else:
-                st.markdown('<div class="info-panel" style="border-left-color:#16a34a;">Excellent! No significant skill gaps detected.</div>', unsafe_allow_html=True)
-
-        st.markdown('<div class="section-header"><span class="section-title">Refined JD Requirements</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
-        if result["refined_skills"]:
-            st.markdown('<div class="pills-wrap">' + "".join(f'<span class="pill pill-have">{s}</span>' for s in result["refined_skills"]) + '</div>', unsafe_allow_html=True)
         st.markdown(f"""
-        <div class="info-panel" style="margin-top:1.25rem;">
-            <strong>Summary:</strong> {len(result['transferable'])} transferable skills identified,
-            {gap_size} skills to acquire. Closing these gaps will raise your match from
-            <strong>{match_pct:.0f}%</strong> toward 100%.
+        <div class="metric-row">
+          <div class="metric-card">
+            <div class="metric-label">Closest Industry</div>
+            <div class="metric-value blue" style="font-size:1.35rem;">{closest_cat}</div>
+            <div class="metric-sub">nearest library category</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Semantic Match</div>
+            <div class="metric-value">{sbert_score:.4f}</div>
+            <div class="metric-sub"><span class="grade-badge grade-{grade}">{grade}</span></div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Skill Match</div>
+            <div class="metric-value {mp_color}">{match_pct:.0f}%</div>
+            <div class="metric-sub">{len(result['transferable'])} matched · {gap_size} gaps</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">ATS Improvement</div>
+            <div class="metric-value green">+{ats_delta:.3f}</div>
+            <div class="metric-sub">{ats_before:.3f} → {ats_after:.3f}</div>
+          </div>
         </div>
         """, unsafe_allow_html=True)
 
-    with tab3:
-        c5, c6 = st.columns([2, 3], gap="large")
-        with c5:
-            st.markdown('<div class="section-header"><span class="section-title">ATS Score</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
-            st.plotly_chart(chart_ats_gauge(ats_before, ats_after), use_container_width=True, config={"displayModeBar": False})
-            for label, val, col in [("Before", ats_before, "#bfcfff"), ("After", ats_after, "#2563eb")]:
+        # Score breakdown row
+        st.markdown(f"""
+        <div style="display:flex;gap:1.5rem;margin-bottom:1rem;font-family:'DM Mono',monospace;font-size:0.68rem;">
+          <span style="color:#2563eb;">◈ SBERT: {sbert_score:.4f}</span>
+          <span style="color:#7c3aed;">◉ TF-IDF: {tfidf_score:.4f}</span>
+          <span style="color:#d97706;">◇ Ensemble: {ensemble_score:.4f}</span>
+          <span style="color:#9399b8;">Resume: {result['word_count_resume']}w &nbsp;·&nbsp; JD: {result['word_count_jd']}w</span>
+        </div>
+        """, unsafe_allow_html=True)
+
+        tab1, tab2, tab3 = st.tabs(["◇  Skill Analysis", "◉  ATS Optimizer", "◌  Raw Output"])
+
+        with tab1:
+            _skill_cols(result["transferable"], result["skill_gap"], match_pct,
+                        extra_label="All JD Skills Detected",
+                        extra_skills=result["jd_skills"])
+
+        with tab2:
+            c5, c6 = st.columns([2, 3], gap="large")
+            with c5:
+                st.markdown('<div class="section-header"><span class="section-title">ATS vs Uploaded JD</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
+                st.plotly_chart(chart_ats_gauge(ats_before, ats_after), use_container_width=True, config={"displayModeBar": False})
+                _ats_bars(ats_before, ats_after, ats_delta)
+            with c6:
+                st.markdown('<div class="section-header"><span class="section-title">Keywords Added</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
+                if result["ats_terms_added"]:
+                    st.markdown('<div class="pills-wrap">' + "".join(f'<span class="pill pill-added">{t}</span>' for t in result["ats_terms_added"]) + '</div>', unsafe_allow_html=True)
+                else:
+                    st.markdown('<div class="info-panel" style="border-left-color:#16a34a;">Your resume already matches the JD terminology perfectly.</div>', unsafe_allow_html=True)
+                st.markdown("""
+                <div class="info-panel" style="margin-top:1rem;">
+                    <strong>How ATS score is calculated:</strong><br>
+                    TF-IDF cosine similarity between your resume and the uploaded JD —
+                    measured before and after injecting missing JD keywords.
+                </div>""", unsafe_allow_html=True)
+
+        with tab3:
+            with st.expander("View full JSON output", expanded=False):
+                st.json(result)
+
+    # ── Library results ────────────────────────────────────────────────────────
+    else:
+        cat    = result["target_category"].replace("-", " ").title()
+        score  = result["top_sim_score"]
+        source = result["retrieval_source"]
+
+        st.markdown(f"""
+        <div class="metric-row">
+          <div class="metric-card">
+            <div class="metric-label">Best Match</div>
+            <div class="metric-value blue" style="font-size:1.45rem;">{cat}</div>
+            <div class="metric-sub">primary career path</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Similarity Score</div>
+            <div class="metric-value">{score:.4f}</div>
+            <div class="metric-sub"><span class="grade-badge grade-{grade}">{grade}</span></div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Skill Match</div>
+            <div class="metric-value {mp_color}">{match_pct:.0f}%</div>
+            <div class="metric-sub">{len(result['transferable'])} matched · {gap_size} gaps</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">ATS Improvement</div>
+            <div class="metric-value green">+{ats_delta:.3f}</div>
+            <div class="metric-sub">{ats_before:.3f} → {ats_after:.3f}</div>
+          </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+        src_map = {
+            "SBERT_DIRECT":       ("◈ SBERT Direct",      "#2563eb"),
+            "TFIDF_CORRECTIVE":   ("◇ TF-IDF Corrective", "#d97706"),
+            "ENSEMBLE_AMBIGUOUS": ("◉ Ensemble Blend",    "#7c3aed"),
+        }
+        src_label, src_color = src_map.get(source, (source, "#9399b8"))
+        st.markdown(
+            f'<div style="font-family:\'DM Mono\',monospace;font-size:0.67rem;color:{src_color};'
+            f'margin-bottom:0.25rem;">Retrieval: {src_label} &nbsp;·&nbsp; '
+            f'{result["word_count"]} words analyzed</div>',
+            unsafe_allow_html=True,
+        )
+
+        tab1, tab2, tab3, tab4 = st.tabs([
+            "◈  Career Matches", "◇  Skill Analysis", "◉  ATS Optimizer", "◌  Full Report"
+        ])
+
+        with tab1:
+            c1, c2 = st.columns([3, 2], gap="large")
+            with c1:
+                st.markdown('<div class="section-header"><span class="section-title">Top Career Matches</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
+                st.plotly_chart(chart_top_matches(result["top_k_matches"]), use_container_width=True, config={"displayModeBar": False})
+            with c2:
+                st.markdown('<div class="section-header"><span class="section-title">Skill Coverage</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
+                st.plotly_chart(chart_skill_donut(match_pct), use_container_width=True, config={"displayModeBar": False})
                 st.markdown(f"""
-                <div style="margin-bottom:0.65rem;">
-                  <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
-                    <span style="font-family:'DM Mono',monospace;font-size:0.69rem;color:#9399b8;">{label}</span>
-                    <span style="font-family:'DM Mono',monospace;font-size:0.69rem;color:#6b7494;">{val:.4f}</span>
-                  </div>
-                  <div class="ats-track"><div class="ats-fill" style="width:{val*100:.1f}%;background:{col};"></div></div>
-                </div>
-                """, unsafe_allow_html=True)
-            delta_col = "#16a34a" if ats_delta >= 0 else "#dc2626"
-            st.markdown(f'<div style="font-family:\'DM Mono\',monospace;font-size:0.72rem;color:{delta_col};text-align:center;margin-top:0.5rem;">{"▲" if ats_delta >= 0 else "▼"} {abs(ats_delta):.4f} improvement</div>', unsafe_allow_html=True)
+                <div class="info-panel">
+                    <strong>Primary Path:</strong> {cat}<br>
+                    <strong>Grade:</strong> {grade} — {
+                        'High confidence semantic match.' if grade == 'CORRECT'
+                        else 'Moderate confidence — ensemble used.' if grade == 'AMBIGUOUS'
+                        else 'Low confidence — keyword fallback used.'
+                    }<br>
+                    <strong>Score:</strong> {score:.4f}
+                </div>""", unsafe_allow_html=True)
+                st.markdown('<div class="section-header"><span class="section-title">Score Breakdown</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
+                top_score = result["top_k_matches"][0]["score"]
+                for m in result["top_k_matches"]:
+                    pct  = m["score"] / max(top_score, 1e-9) * 100
+                    name = m["category"].replace("-", " ").title()
+                    is_t = m == result["top_k_matches"][0]
+                    bc   = "#2563eb" if is_t else "#bfcfff"
+                    st.markdown(f"""
+                    <div style="margin-bottom:0.55rem;">
+                      <div style="display:flex;justify-content:space-between;margin-bottom:2px;">
+                        <span style="font-family:'DM Mono',monospace;font-size:0.69rem;color:{'#2563eb' if is_t else '#6b7494'};">{name}</span>
+                        <span style="font-family:'DM Mono',monospace;font-size:0.69rem;color:#c5cbe8;">{m['score']:.4f}</span>
+                      </div>
+                      <div class="ats-track"><div class="ats-fill" style="width:{pct:.1f}%;background:{bc};"></div></div>
+                    </div>""", unsafe_allow_html=True)
 
-        with c6:
-            st.markdown('<div class="section-header"><span class="section-title">Keywords Added by ATS Rewriter</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
-            if result["ats_terms_added"]:
-                st.markdown('<div class="pills-wrap">' + "".join(f'<span class="pill pill-added">{t}</span>' for t in result["ats_terms_added"]) + '</div>', unsafe_allow_html=True)
-            else:
-                st.markdown('<div class="info-panel" style="border-left-color:#16a34a;">Your resume already uses optimal ATS terminology.</div>', unsafe_allow_html=True)
-            st.markdown('<div class="section-header"><span class="section-title">How It Works</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
-            st.markdown("""
-            <div class="info-panel">
-                <strong>Step 1 — Synonym Expansion:</strong> Abbreviations are standardised
-                (e.g. <em>ml → machine learning</em>, <em>js → javascript</em>).<br><br>
-                <strong>Step 2 — Keyword Injection:</strong> High-value JD keywords missing from
-                your resume are added to improve ATS scanner compatibility.<br><br>
-                <strong>Step 3 — Score Comparison:</strong> TF-IDF cosine similarity is measured
-                against the target JD before and after to quantify the improvement.
-            </div>
-            """, unsafe_allow_html=True)
+        with tab2:
+            _skill_cols(result["transferable"], result["skill_gap"], match_pct,
+                        extra_label="Refined JD Requirements",
+                        extra_skills=result.get("refined_skills", []))
 
-    with tab4:
-        st.markdown('<div class="section-header"><span class="section-title">All 24 Industry Scores</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
-        st.plotly_chart(chart_all_industries(result["all_jd_scores"]), use_container_width=True, config={"displayModeBar": False})
-        st.markdown('<div class="section-header"><span class="section-title">Raw Result</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
-        with st.expander("View full JSON output", expanded=False):
-            st.json(result)
+        with tab3:
+            c5, c6 = st.columns([2, 3], gap="large")
+            with c5:
+                st.markdown('<div class="section-header"><span class="section-title">ATS Score</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
+                st.plotly_chart(chart_ats_gauge(ats_before, ats_after), use_container_width=True, config={"displayModeBar": False})
+                _ats_bars(ats_before, ats_after, ats_delta)
+            with c6:
+                st.markdown('<div class="section-header"><span class="section-title">Keywords Added by ATS Rewriter</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
+                if result["ats_terms_added"]:
+                    st.markdown('<div class="pills-wrap">' + "".join(f'<span class="pill pill-added">{t}</span>' for t in result["ats_terms_added"]) + '</div>', unsafe_allow_html=True)
+                else:
+                    st.markdown('<div class="info-panel" style="border-left-color:#16a34a;">Your resume already uses optimal ATS terminology.</div>', unsafe_allow_html=True)
+                st.markdown("""
+                <div class="info-panel">
+                    <strong>Step 1 — Synonym Expansion:</strong> Abbreviations standardised
+                    (e.g. <em>ml → machine learning</em>).<br><br>
+                    <strong>Step 2 — Keyword Injection:</strong> Missing JD keywords appended.<br><br>
+                    <strong>Step 3 — Score Comparison:</strong> TF-IDF similarity before vs after.
+                </div>""", unsafe_allow_html=True)
+
+        with tab4:
+            st.markdown('<div class="section-header"><span class="section-title">All 24 Industry Scores</span><div class="section-header-line"></div></div>', unsafe_allow_html=True)
+            st.plotly_chart(chart_all_industries(result["all_jd_scores"]), use_container_width=True, config={"displayModeBar": False})
+            with st.expander("View full JSON output", expanded=False):
+                st.json(result)
 
 # ── Empty state ────────────────────────────────────────────────────────────────
 else:
-    st.markdown("""
+    mode_hint = "Upload your resume and a Job Description, then click 🎯 Match JD." if use_custom_jd else \
+                "Upload a PDF / DOCX / TXT file, or paste your resume above."
+    st.markdown(f"""
     <div style="text-align:center;padding:4rem 2rem;color:#c5cbe8;">
       <div style="font-family:'Syne',sans-serif;font-size:2.5rem;letter-spacing:-0.04em;
-                  color:#e4e7f2;margin-bottom:0.75rem;">◈</div>
+                  color:#e4e7f2;margin-bottom:0.75rem;">{'🎯' if use_custom_jd else '◈'}</div>
       <div style="font-family:'DM Mono',monospace;font-size:0.72rem;letter-spacing:0.18em;
                   text-transform:uppercase;color:#9399b8;margin-bottom:1rem;">
-        Ready for Analysis
+        {'Custom JD Mode' if use_custom_jd else 'Ready for Analysis'}
       </div>
       <div style="font-family:'DM Mono',monospace;font-size:0.67rem;color:#c5cbe8;
-                  max-width:380px;margin:0 auto;line-height:1.9;">
-        Upload a PDF / DOCX / TXT file, or paste your resume above.<br>
-        The CRAG engine will classify your profile across 24 industries<br>
-        and generate a full skill gap + ATS optimisation report.
+                  max-width:420px;margin:0 auto;line-height:1.9;">
+        {mode_hint}
       </div>
     </div>
     """, unsafe_allow_html=True)

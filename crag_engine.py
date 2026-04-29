@@ -410,3 +410,93 @@ class CRAGEngine:
             "word_count":       len(cleaned.split()),
             "candidate_skills": sorted(cand_skills),
         }
+
+    # ── Custom JD analysis ────────────────────────────────────────────────────
+    def analyze_against_jd(self, resume_text: str, jd_text: str) -> dict:
+        """
+        Match a resume directly against an uploaded Job Description.
+
+        Runs the same CRAG grading + ATS pipeline but treats the
+        provided JD as the single retrieval target instead of the
+        24-industry library.
+
+        Returns a dict compatible with the library `analyze()` result
+        shape so the UI can render it with the same components.
+        """
+        if not self._ready:
+            raise RuntimeError("Call load() before analyze_against_jd().")
+
+        cleaned_r = clean_text(resume_text)
+        cleaned_j = clean_text(jd_text)
+
+        # ── Step 1: SBERT semantic similarity ─────────────────────────────────
+        r_emb = self._sbert.encode(
+            [cleaned_r], convert_to_numpy=True, normalize_embeddings=True
+        )[0]
+        j_emb = self._sbert.encode(
+            [cleaned_j], convert_to_numpy=True, normalize_embeddings=True
+        )[0]
+        sbert_score = float(np.dot(r_emb, j_emb))
+
+        # ── Step 2: TF-IDF keyword similarity ─────────────────────────────────
+        vecs        = self._tfidf.transform([cleaned_r, cleaned_j])
+        tfidf_score = float(cosine_similarity(vecs[0], vecs[1])[0, 0])
+
+        # ── Step 3: Relevance grading ──────────────────────────────────────────
+        grade          = self._grader.grade(sbert_score)
+        ensemble_score = round(
+            SBERT_WEIGHT * sbert_score + TFIDF_WEIGHT * tfidf_score, 4
+        )
+
+        # ── Step 4: Closest library category (context only) ───────────────────
+        sbert_row   = np.dot(r_emb, self._jd_embeddings.T)
+        closest_idx = int(np.argmax(sbert_row))
+        closest_cat = JD_CATS[closest_idx]
+
+        # ── Step 5: Skill extraction from JD + resume ─────────────────────────
+        jd_skills     = set(extract_candidate_skills(cleaned_j))
+        resume_skills = set(extract_candidate_skills(cleaned_r))
+
+        # Skill-gap relative to JD requirements
+        transferable = sorted(resume_skills & jd_skills)
+        skill_gap    = sorted(jd_skills - resume_skills)
+        match_pct    = round(len(transferable) / max(len(jd_skills), 1) * 100, 1)
+
+        # ── Step 6: ATS optimisation against the uploaded JD ──────────────────
+        # Inject missing JD skills into resume and re-measure similarity
+        rewritten = cleaned_r
+        added     = []
+        for skill in skill_gap:
+            if skill not in rewritten:
+                rewritten += " " + skill
+                added.append(skill)
+
+        vecs2      = self._tfidf.transform([cleaned_r, rewritten, cleaned_j])
+        ats_before = float(cosine_similarity(vecs2[0], vecs2[2])[0, 0])
+        ats_after  = float(cosine_similarity(vecs2[1], vecs2[2])[0, 0])
+
+        return {
+            # Mode flag for the UI
+            "mode":             "custom_jd",
+            # Core scores
+            "sbert_score":      round(sbert_score, 4),
+            "tfidf_score":      round(tfidf_score, 4),
+            "ensemble_score":   ensemble_score,
+            "crag_grade":       grade,
+            "closest_category": closest_cat,
+            # Skills
+            "jd_skills":        sorted(jd_skills),
+            "resume_skills":    sorted(resume_skills),
+            "transferable":     transferable,
+            "skill_gap":        skill_gap,
+            "gap_size":         len(skill_gap),
+            "match_pct":        match_pct,
+            # ATS
+            "ats_before":       round(ats_before, 4),
+            "ats_after":        round(ats_after, 4),
+            "ats_delta":        round(ats_after - ats_before, 4),
+            "ats_terms_added":  added,
+            # Metadata
+            "word_count_resume": len(cleaned_r.split()),
+            "word_count_jd":     len(cleaned_j.split()),
+        }
