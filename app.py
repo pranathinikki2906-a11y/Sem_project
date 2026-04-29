@@ -748,7 +748,6 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # ── Input panels ───────────────────────────────────────────────────────────────
-# In Custom JD mode show two side-by-side panels; otherwise single resume panel.
 if use_custom_jd:
     col_resume, col_jd = st.columns(2, gap="large")
 else:
@@ -756,102 +755,77 @@ else:
     col_jd     = None
 
 # ── Resume panel ───────────────────────────────────────────────────────────────
-with col_resume:
-    st.markdown("""
-    <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:#9399b8;
-                letter-spacing:0.12em;text-transform:uppercase;margin-bottom:0.45rem;">
-        Resume
-    </div>""", unsafe_allow_html=True)
+def file_or_paste_panel(panel_key, panel_title, panel_icon, paste_placeholder):
+    """Renders a file-upload + paste panel. Returns the extracted text."""
+    st.markdown(f"""
+    <div style="background:#ffffff;border:1px solid #e4e7f2;border-radius:14px;
+                padding:1.25rem 1.4rem 0.5rem;margin-bottom:0.75rem;
+                box-shadow:0 2px 8px rgba(26,31,58,0.05);">
+      <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1rem;">
+        <span style="font-size:1.1rem;">{panel_icon}</span>
+        <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:0.95rem;
+                     color:#1a1f3a;letter-spacing:-0.01em;">{panel_title}</span>
+      </div>
+    """, unsafe_allow_html=True)
 
-    input_mode = st.radio(
-        "Resume input method",
-        ["📁  Upload File", "✏️  Paste Text"],
-        horizontal=True,
-        index=0 if st.session_state.get("input_mode", "📁  Upload File") == "📁  Upload File" else 1,
-        label_visibility="collapsed",
-        key="input_mode",
+    method = st.selectbox(
+        f"How do you want to provide your {panel_title}?",
+        ["Upload a file  (PDF, DOCX, or TXT)", "Paste text directly"],
+        key=f"{panel_key}_method",
     )
+    st.markdown("</div>", unsafe_allow_html=True)
 
-    resume_text = ""
-    if input_mode == "📁  Upload File":
-        uploaded_resume = st.file_uploader(
-            "Resume file", type=["pdf", "docx", "txt"],
+    text = ""
+    if "Upload" in method:
+        st.markdown(f'<div style="font-family:\'DM Mono\',monospace;font-size:0.68rem;color:#9399b8;margin-bottom:0.3rem;">Drag & drop or click to upload your {panel_title} file:</div>', unsafe_allow_html=True)
+        uploaded = st.file_uploader(
+            f"Upload {panel_title}",
+            type=["pdf", "docx", "txt"],
+            key=f"{panel_key}_uploader",
             label_visibility="collapsed",
-            key="resume_uploader",
-            help="PDF, DOCX, or TXT",
         )
-        if uploaded_resume:
-            with st.spinner(f"Reading {uploaded_resume.name}…"):
-                extracted = extract_text_from_file(uploaded_resume)
+        if uploaded:
+            with st.spinner(f"Reading {uploaded.name}…"):
+                extracted = extract_text_from_file(uploaded)
             if extracted.strip():
-                st.session_state["resume_text"] = extracted
+                st.session_state[f"{panel_key}_text"] = extracted
                 wc = len(extracted.split())
-                st.markdown(f'<div style="font-family:\'DM Mono\',monospace;font-size:0.67rem;color:#16a34a;margin-top:0.4rem;">✓ {wc} words from <strong>{uploaded_resume.name}</strong></div>', unsafe_allow_html=True)
-                with st.expander("Preview", expanded=False):
+                st.markdown(f'<div style="font-family:\'DM Mono\',monospace;font-size:0.68rem;color:#16a34a;margin-top:0.4rem;">✓ {wc} words extracted from <strong>{uploaded.name}</strong></div>', unsafe_allow_html=True)
+                with st.expander("Preview extracted text", expanded=False):
                     st.text(extracted[:1000] + ("…" if len(extracted) > 1000 else ""))
             else:
-                st.warning("Could not extract text. Try pasting instead.", icon="⚠️")
-        resume_text = st.session_state.get("resume_text", "")
+                st.warning("Could not read this file. Try pasting the text instead.", icon="⚠️")
+        text = st.session_state.get(f"{panel_key}_text", "")
     else:
-        resume_text = st.text_area(
-            "Paste resume",
-            value=st.session_state.get("resume_text", ""),
+        text = st.text_area(
+            f"Paste your {panel_title} here",
+            value=st.session_state.get(f"{panel_key}_text", ""),
             height=240,
-            placeholder="Paste your full resume here…",
-            label_visibility="collapsed",
-            key="resume_paste",
+            placeholder=paste_placeholder,
+            key=f"{panel_key}_paste",
         )
-        if resume_text:
-            st.session_state["resume_text"] = resume_text
+        if text:
+            st.session_state[f"{panel_key}_text"] = text
+    return text
+
+with col_resume:
+    resume_text = file_or_paste_panel(
+        panel_key="resume",
+        panel_title="Resume",
+        panel_icon="📄",
+        paste_placeholder="Paste your full resume here — include skills, work experience, education, and certifications…",
+    )
 
 # ── JD panel (Custom JD mode only) ────────────────────────────────────────────
 jd_text = ""
 if use_custom_jd and col_jd is not None:
     with col_jd:
-        st.markdown("""
-        <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:#9399b8;
-                    letter-spacing:0.12em;text-transform:uppercase;margin-bottom:0.45rem;">
-            Job Description
-        </div>""", unsafe_allow_html=True)
-
-        jd_input_mode = st.radio(
-            "JD input method",
-            ["📁  Upload File", "✏️  Paste Text"],
-            horizontal=True,
-            label_visibility="collapsed",
-            key="jd_input_mode",
+        jd_text = file_or_paste_panel(
+            panel_key="jd",
+            panel_title="Job Description",
+            panel_icon="📋",
+            paste_placeholder="Paste the job description here — include the role title, responsibilities, required skills, and qualifications…",
         )
-
-        if jd_input_mode == "📁  Upload File":
-            uploaded_jd = st.file_uploader(
-                "JD file", type=["pdf", "docx", "txt"],
-                label_visibility="collapsed",
-                key="jd_uploader",
-                help="PDF, DOCX, or TXT",
-            )
-            if uploaded_jd:
-                with st.spinner(f"Reading {uploaded_jd.name}…"):
-                    jd_extracted = extract_text_from_file(uploaded_jd)
-                if jd_extracted.strip():
-                    st.session_state["jd_text"] = jd_extracted
-                    wc = len(jd_extracted.split())
-                    st.markdown(f'<div style="font-family:\'DM Mono\',monospace;font-size:0.67rem;color:#16a34a;margin-top:0.4rem;">✓ {wc} words from <strong>{uploaded_jd.name}</strong></div>', unsafe_allow_html=True)
-                    with st.expander("Preview", expanded=False):
-                        st.text(jd_extracted[:1000] + ("…" if len(jd_extracted) > 1000 else ""))
-                else:
-                    st.warning("Could not extract text. Try pasting instead.", icon="⚠️")
-            jd_text = st.session_state.get("jd_text", "")
-        else:
-            jd_text = st.text_area(
-                "Paste JD",
-                value=st.session_state.get("jd_text", ""),
-                height=240,
-                placeholder="Paste the job description here — include responsibilities, requirements, and preferred skills…",
-                label_visibility="collapsed",
-                key="jd_paste",
-            )
-            if jd_text:
-                st.session_state["jd_text"] = jd_text
 
 # ── Analyze button ─────────────────────────────────────────────────────────────
 col_btn, col_info = st.columns([2, 8])
